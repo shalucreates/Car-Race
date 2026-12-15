@@ -1,0 +1,284 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car Racing Game</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #111;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    color: #ff3838;
+    margin: 15px;
+}
+
+#menu {
+    padding: 15px;
+}
+
+select, button {
+    padding: 12px 20px;
+    margin: 8px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: none;
+}
+
+button {
+    background: #ff3838;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #cc2222;
+}
+
+#gameArea {
+    position: relative;
+    width: 400px;
+    max-width: 100%;
+    height: 600px;
+    margin: auto;
+    background: #333;
+    overflow: hidden;
+    border: 4px solid white;
+}
+
+#road {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: #444;
+}
+
+.lane {
+    position: absolute;
+    width: 8px;
+    height: 100px;
+    background: white;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: moveRoad 0.7s linear infinite;
+}
+
+@keyframes moveRoad {
+    from { top: -100px; }
+    to { top: 600px; }
+}
+
+.car {
+    position: absolute;
+    width: 50px;
+    height: 90px;
+    border-radius: 10px;
+    border: 3px solid white;
+}
+
+#player {
+    background: #00aaff;
+    bottom: 20px;
+    left: 175px;
+}
+
+.enemy {
+    background: #ff3838;
+    top: -100px;
+}
+
+#score {
+    font-size: 22px;
+    font-weight: bold;
+    padding: 10px;
+}
+
+#message {
+    font-size: 20px;
+    color: yellow;
+    margin: 10px;
+}
+
+.controls {
+    margin: 10px;
+}
+
+@media (max-width: 420px) {
+    #gameArea {
+        height: 70vh;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏎 CAR RACING GAME</h1>
+
+<div id="menu">
+    <label for="difficulty">Select Difficulty:</label>
+
+    <select id="difficulty">
+        <option value="3">Easy</option>
+        <option value="5">Moderate</option>
+        <option value="7">Difficult</option>
+    </select>
+
+    <button onclick="startGame()">START RACE</button>
+</div>
+
+<div id="score">Score: 0</div>
+
+<div id="gameArea">
+    <div id="road"></div>
+    <div id="player" class="car"></div>
+</div>
+
+<div id="message">Choose mode and start racing!</div>
+
+<div class="controls">
+    <p>⬅️ Left Arrow &nbsp; ➡️ Right Arrow</p>
+    <p>Use A and D keys or arrow keys to move</p>
+    <button onclick="startGame()">RESTART</button>
+</div>
+
+<script>
+const gameArea = document.getElementById("gameArea");
+const player = document.getElementById("player");
+const road = document.getElementById("road");
+const scoreDisplay = document.getElementById("score");
+const message = document.getElementById("message");
+
+let playerX = 175;
+let enemies = [];
+let score = 0;
+let speed = 3;
+let gameRunning = false;
+let animation;
+let spawnTimer;
+let roadLines = [];
+
+const carWidth = 50;
+const carHeight = 90;
+
+function startGame() {
+    cancelAnimationFrame(animation);
+    clearInterval(spawnTimer);
+
+    enemies.forEach(enemy => enemy.remove());
+    enemies = [];
+    road.innerHTML = "";
+
+    score = 0;
+    playerX = gameArea.clientWidth / 2 - carWidth / 2;
+    speed = Number(document.getElementById("difficulty").value);
+
+    player.style.left = playerX + "px";
+    scoreDisplay.innerText = "Score: 0";
+    message.innerText = "Race Started!";
+
+    for (let i = 0; i < 5; i++) {
+        let line = document.createElement("div");
+        line.className = "lane";
+        line.style.top = (i * 130) + "px";
+        road.appendChild(line);
+        roadLines.push(line);
+    }
+
+    gameRunning = true;
+
+    spawnTimer = setInterval(createEnemy, 1000);
+
+    gameLoop();
+}
+
+function createEnemy() {
+    if (!gameRunning) return;
+
+    let enemy = document.createElement("div");
+    enemy.className = "car enemy";
+
+    let maxX = gameArea.clientWidth - carWidth;
+    enemy.style.left = Math.floor(Math.random() * maxX) + "px";
+    enemy.style.top = "-100px";
+
+    gameArea.appendChild(enemy);
+    enemies.push(enemy);
+}
+
+function gameLoop() {
+    if (!gameRunning) return;
+
+    enemies.forEach((enemy, index) => {
+        let y = enemy.offsetTop;
+        enemy.style.top = (y + speed) + "px";
+
+        if (checkCollision(player, enemy)) {
+            endGame();
+        }
+
+        if (y > gameArea.clientHeight) {
+            enemy.remove();
+            enemies.splice(index, 1);
+            score++;
+            scoreDisplay.innerText = "Score: " + score;
+        }
+    });
+
+    animation = requestAnimationFrame(gameLoop);
+}
+
+function checkCollision(a, b) {
+    let aRect = a.getBoundingClientRect();
+    let bRect = b.getBoundingClientRect();
+
+    return !(
+        aRect.bottom < bRect.top ||
+        aRect.top > bRect.bottom ||
+        aRect.right < bRect.left ||
+        aRect.left > bRect.right
+    );
+}
+
+function endGame() {
+    gameRunning = false;
+    cancelAnimationFrame(animation);
+    clearInterval(spawnTimer);
+
+    message.innerText = "GAME OVER! Final Score: " + score;
+}
+
+document.addEventListener("keydown", function(e) {
+    if (!gameRunning) return;
+
+    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+        playerX -= 25;
+    }
+
+    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+        playerX += 25;
+    }
+
+    let maxX = gameArea.clientWidth - carWidth;
+
+    playerX = Math.max(0, Math.min(maxX, playerX));
+
+    player.style.left = playerX + "px";
+});
+
+</script>
+
+</body>
+</html>
